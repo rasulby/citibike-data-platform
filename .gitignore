@@ -1,0 +1,31 @@
+# Environment / secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# dbt
+transformation/target/
+transformation/dbt_packages/
+transformation/logs/
+
+# Airflow
+orchestration/logs/
+orchestration/__pycache__/
+
+# Data files (never commit raw/processed data)
+*.csv
+*.zip
+*.parquet
+
+# Docker
+*.log
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
