@@ -63,6 +63,21 @@ Tam diaqram və hər komponentin izahı üçün: [`docs/PROJECT_PLAN.md`](docs/P
    docker compose ps
    ```
 
+### Alternativ: Makefile
+
+Yuxarıdakı `docker compose ...` əmrləri əvəzinə, qısa `make` əmrlərini də işlədə bilərsən:
+
+```bash
+make          # bütün mövcud əmrlərin siyahısını göstərir
+make up       # docker compose up -d
+make down     # docker compose down
+make restart  # dayandırıb yenidən ayağa qaldırır
+make ps       # servislərin statusu
+make logs     # canlı loglar
+make clean    # tam təmizləmə (volume-lar da silinir)
+make test     # pytest ilə testləri işlədir
+```
+
 ## İstifadə
 
 - **Airflow UI:** http://localhost:8080 (istifadəçi adı/şifrə `.env` faylında)
