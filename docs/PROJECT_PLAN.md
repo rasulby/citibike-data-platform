@@ -25,7 +25,7 @@ Bu layihə NYC Citi Bike-ın tarixi trip (səyahət) data-sı üzərində stansi
 |---|---|
 | Mənbə | Citi Bike System Data (NYC) — açıq, ictimai dataset |
 | URL | `https://s3.amazonaws.com/tripdata/` — autentifikasiya (API key) tələb etmir |
-| Format | CSV (aylıq ZIP arxivi daxilində) |
+| Format | CSV (aylıq `JC-YYYYMM-citibike-tripdata.csv.zip` arxivi daxilində) |
 | Həcm | Aylıq təxminən 1–2 milyon sətir (yay aylarında daha yüksək, qış aylarında aşağı) |
 | Update tezliyi | Real production-da ayda bir dəfə. Bu layihədə tarixi (2020-ci il) data ilə işlədiyimiz üçün, Airflow-un backfill mexanizmi (`@monthly`, `catchup=True`) ilə "sanki vaxt keçib" simulyasiya olunur. |
 

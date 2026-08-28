@@ -10,7 +10,7 @@ from ingestion.load_to_postgres import CSV_COLUMNS, validate_header
 
 
 def test_archive_name_and_validation():
-    assert archive_name(2020, 1) == "202001-citibike-tripdata.csv.zip"
+    assert archive_name(2020, 1) == "JC-202001-citibike-tripdata.csv.zip"
     with pytest.raises(ValueError):
         archive_name(2021, 1)
     with pytest.raises(ValueError):
@@ -21,7 +21,7 @@ def test_download_extracts_csv_and_reuses_it(tmp_path):
     content = b",".join(name.encode() for name in CSV_COLUMNS) + b"\n"
     zipped = io.BytesIO()
     with zipfile.ZipFile(zipped, "w") as archive:
-        archive.writestr("nested/trips.csv", content)
+        archive.writestr("nested/JC-202001-citibike-tripdata.csv", content)
     response = Mock()
     response.__enter__ = Mock(return_value=response)
     response.__exit__ = Mock(return_value=False)

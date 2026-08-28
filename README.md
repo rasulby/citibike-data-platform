@@ -124,7 +124,7 @@ citibike-data-platform/
 
 ## Hazırkı status
 
-**Phase 0–5 tamamlanıb.** Repo real aylıq download, schema validation, idempotent
+**Phase 0–5 tamamlanıb.** Repo aylıq `JC-YYYYMM-citibike-tripdata.csv.zip` arxivlərini download/extract edir, schema validation, idempotent
 PostgreSQL ingestion, ClickHouse load, dbt modelləri və testləri, Liquibase migration
 və 2020-ci ilin 12 ayı üçün Airflow backfill DAG-ını ehtiva edir.
 
@@ -138,6 +138,9 @@ Pipeline task ardıcıllığı:
 ```text
 download → PostgreSQL raw_trips → ClickHouse raw_trips → dbt build (models + tests)
 ```
+
+Pipeline hər Airflow run üçün uyğun aylıq faylı yükləyir. Məsələn, yanvar 2020 üçün:
+`https://s3.amazonaws.com/tripdata/JC-202001-citibike-tripdata.csv.zip`.
 
 Analitik nəticə nümunəsi:
 
