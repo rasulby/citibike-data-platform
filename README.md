@@ -5,6 +5,7 @@
 Bu layihə NYC-nin Citi Bike (velosiped-paylaşım) sisteminin tarixi trip (səyahət) datası üzərində qurulan uçdan-uca (end-to-end) data platformasıdır. Məqsəd: hansı stansiyalarda velosiped çatışmazlığı və ya artıqlığı yarandığını göstərən analitika hazırlamaqdır.
 
 Ətraflı plan üçün bax: [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md)
+Branch və pull-request qaydaları üçün bax: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Arxitektura
 
@@ -123,4 +124,26 @@ citibike-data-platform/
 
 ## Hazırkı status
 
-**Phase 0 — Infrastruktur və layihə skeleti.** Bu fazada biznes məntiqi (real data yükləmə, transformasiya) yoxdur — yalnız infrastruktur (Docker Compose ilə Postgres, ClickHouse, Airflow) və layihənin qovluq strukturu hazırlanıb. Sonrakı fazalar üçün bax: `docs/PROJECT_PLAN.md`, bölmə 8 (Phase Roadmap).
+**Phase 0–5 tamamlanıb.** Repo real aylıq download, schema validation, idempotent
+PostgreSQL ingestion, ClickHouse load, dbt modelləri və testləri, Liquibase migration
+və 2020-ci ilin 12 ayı üçün Airflow backfill DAG-ını ehtiva edir.
+
+İlk start Airflow image-ni build etdiyi üçün bir neçə dəqiqə çəkə bilər. Servislər healthy
+olduqdan sonra `http://localhost:8080` ünvanında `citibike_monthly_pipeline` DAG-ını
+unpause et. `catchup=True` hər 2020 ayı üçün bir run yaradacaq və `max_active_runs=1`
+onları ardıcıl emal edəcək.
+
+Pipeline task ardıcıllığı:
+
+```text
+download → PostgreSQL raw_trips → ClickHouse raw_trips → dbt build (models + tests)
+```
+
+Analitik nəticə nümunəsi:
+
+```sql
+SELECT demand_date, station_id, trips_started, trips_ended, net_bike_flow
+FROM citibike_curated.agg_daily_station_demand
+ORDER BY abs(net_bike_flow) DESC
+LIMIT 20;
+```

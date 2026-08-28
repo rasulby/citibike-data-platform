@@ -1,33 +1,41 @@
-"""
-ingestion/ modulları üçün testlər.
+import io
+import zipfile
+from pathlib import Path
+from unittest.mock import Mock, patch
 
-Phase 1-də real testlər əlavə olunacaq:
-- download_month() düzgün fayl adı qururmu
-- load_file() idempotentdirmi (eyni _source_file iki dəfə yüklənəndə dublikat yaranmır)
-"""
+import pytest
 
-import ingestion.download_csv as download_csv
-import ingestion.load_to_postgres as load_to_postgres
-
-
-def test_sanity_check():
-    """Phase 0 üçün: modullar düzgün import olunur, testin özü işləyir."""
-    assert True
+from ingestion.download_csv import archive_name, download_month
+from ingestion.load_to_postgres import CSV_COLUMNS, validate_header
 
 
-def test_download_month_not_implemented_yet():
-    """Phase 1-ə qədər gözlənilən davranış: funksiya hələ NotImplementedError verir."""
-    try:
-        download_csv.download_month(2020, 1)
-        assert False, "Phase 0-da bu funksiya hələ implementasiya olunmamalıdır"
-    except NotImplementedError:
-        pass
+def test_archive_name_and_validation():
+    assert archive_name(2020, 1) == "202001-citibike-tripdata.csv.zip"
+    with pytest.raises(ValueError):
+        archive_name(2021, 1)
+    with pytest.raises(ValueError):
+        archive_name(2020, 13)
 
 
-def test_load_file_not_implemented_yet():
-    """Phase 0 üçün: load_file hələ implementasiya olunmayıb."""
-    try:
-        load_to_postgres.load_file("dummy.csv", "dummy_source.csv")
-        assert False, "Phase 0-da bu funksiya hələ implementasiya olunmamalıdır"
-    except NotImplementedError:
-        pass
+def test_download_extracts_csv_and_reuses_it(tmp_path):
+    content = b",".join(name.encode() for name in CSV_COLUMNS) + b"\n"
+    zipped = io.BytesIO()
+    with zipfile.ZipFile(zipped, "w") as archive:
+        archive.writestr("nested/trips.csv", content)
+    response = Mock()
+    response.__enter__ = Mock(return_value=response)
+    response.__exit__ = Mock(return_value=False)
+    response.raise_for_status.return_value = None
+    response.iter_content.return_value = [zipped.getvalue()]
+    with patch("ingestion.download_csv.requests.get", return_value=response) as get:
+        result = download_month(2020, 1, tmp_path)
+        assert Path(result).read_bytes() == content
+        assert download_month(2020, 1, tmp_path) == result
+        get.assert_called_once()
+
+
+def test_validate_header_rejects_schema_drift(tmp_path):
+    csv_path = tmp_path / "bad.csv"
+    csv_path.write_text("unexpected,column\n1,2\n")
+    with pytest.raises(ValueError, match="Unsupported CSV schema"):
+        validate_header(csv_path)

@@ -1,0 +1,40 @@
+version: 2
+models:
+  - name: stg_trips
+    columns:
+      - name: trip_key
+        tests: [not_null, unique]
+      - name: started_at
+        tests: [not_null]
+      - name: ended_at
+        tests: [not_null]
+      - name: start_station_id
+        tests: [not_null]
+      - name: end_station_id
+        tests: [not_null]
+      - name: user_type
+        tests:
+          - accepted_values:
+              values: [Subscriber, Customer]
+              config: {severity: warn, store_failures: true}
+  - name: dim_station
+    columns:
+      - name: station_id
+        tests: [not_null, unique]
+  - name: dim_date
+    columns:
+      - name: date_day
+        tests: [not_null, unique]
+  - name: fct_trips
+    columns:
+      - name: trip_key
+        tests: [not_null, unique]
+  - name: agg_daily_station_demand
+    tests:
+      - unique:
+          column_name: "concat(toString(demand_date), '-', toString(station_id))"
+    columns:
+      - name: demand_date
+        tests: [not_null]
+      - name: station_id
+        tests: [not_null]

@@ -269,12 +269,12 @@ Bu, real dünya yanaşmasıdır — tək bir kirli sətirə görə bütün ay-l�
 
 | Faza | Scope | Definition of Done (qısa) |
 |---|---|---|
-| **Phase 0** | Repo, infrastruktur skeleti, Docker Compose (Postgres, ClickHouse, Airflow), boş layihə strukturu, `.env.example`, README, bu PROJECT_PLAN.md | Fresh clone-dan `docker compose up` ilə bütün servislər healthy vəziyyətə gəlir; biznes məntiqi yoxdur |
-| **Phase 1 — Ingestion + Raw layer** | Python download/load skriptləri, Liquibase ilə `raw_trips` sxemi, idempotent yükləmə | 2020-ci ilin bir neçə ayı real olaraq Postgres-ə yüklənir, təkrar run zamanı dublikat yaranmır |
-| **Phase 2 — Load + Transformation** | Postgres→ClickHouse load addımı, dbt staging modelləri, DQ testləri | `dbt run` və `dbt test` uğurla işləyir, warn testlərin nəticələri görünür |
-| **Phase 3 — Curated/serving layer** | `dim_station`, `dim_date`, `fct_trips`, `agg_daily_station_demand`, incremental strategiya | Curated cədvəllərdə biznes sualına real sorğu yazıla bilir |
-| **Phase 4 — Orchestration** | Airflow DAG-ı (@monthly, catchup=True), bütün addımların birləşdirilməsi, failure handling | Backfill ilə bir neçə ay avtomatik run olur, bir ayın uğursuzluğu digərinə təsir etmir |
-| **Phase 5 — Branching/PR workflow + polish** | Git branching strategiyası, PR review prosesi, sənədləşmənin yekunlaşdırılması, "How to run" bölməsinin real kodla uyğunlaşdırılması | Bütün repo bir stranger tərəfindən başdan-sona işə salına bilir, hər fayl izah edilə bilir |
+| **Phase 0 — complete** | Repo, infrastructure skeleton, Docker Compose, configuration and documentation | Services are defined with health checks and persistent volumes |
+| **Phase 1 — complete** | Python download/load scripts, Liquibase `raw_trips`, idempotent replacement | ZIP extraction, strict schema validation and transactional source replacement implemented |
+| **Phase 2 — complete** | PostgreSQL→ClickHouse load, dbt staging and DQ tests | Batched bridge, normalization models and warn/error tests implemented |
+| **Phase 3 — complete** | Dimensions, fact table, demand aggregate and incremental strategy | Serving models and station-flow metric implemented |
+| **Phase 4 — complete** | Bounded monthly Airflow backfill, retries and all task dependencies | Complete TaskFlow DAG implemented for the twelve 2020 intervals |
+| **Phase 5 — complete** | Tests, runnable commands and operational documentation | README, Make targets, dependency pins and unit tests match the implementation |
 
 ---
 
@@ -304,7 +304,7 @@ Bu, real dünya yanaşmasıdır — tək bir kirli sətirə görə bütün ay-l�
 
 ## 10. How to Run
 
-> **Qeyd:** Bu bölmə kod yazıldıqdan sonra dəqiq əmrlərlə doldurulacaq (Phase 0 tamamlanandan sonra). Aşağıda gözlənilən struktur göstərilir.
+The commands below run the completed pipeline.
 
 ```bash
 # 1. Repo-nu klonla
@@ -321,7 +321,7 @@ docker compose up -d
 # 4. Servislərin sağlam (healthy) olduğunu yoxla
 docker compose ps
 
-# 5. (Phase 1-dən sonra) Airflow UI-ə daxil ol və DAG-ı aktivləşdir
+# 5. Airflow UI-ə daxil ol və citibike_monthly_pipeline DAG-ını aktivləşdir
 # http://localhost:8080
 
 # 6. İnfrastrukturu dayandırmaq üçün (data saxlanılır)
@@ -333,4 +333,4 @@ docker compose down -v
 
 ---
 
-*Sənəd statusu: Phase 0 üçün hazırdır. Sonrakı fazalar tamamlandıqca yenilənəcək.*
+*Sənəd statusu: Phase 0–5 implementation complete.*

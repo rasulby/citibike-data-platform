@@ -38,17 +38,40 @@ services:
       timeout: 5s
       retries: 5
 
+  liquibase:
+    image: liquibase/liquibase:4.29
+    container_name: citibike_liquibase
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./infra/liquibase:/liquibase/changelog:ro
+    command:
+      - --url=jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      - --username=${POSTGRES_USER}
+      - --password=${POSTGRES_PASSWORD}
+      - --changelog-file=changelog/changelog-master.yaml
+      - update
+
   airflow-init:
-    image: apache/airflow:2.10.2
+    build:
+      context: .
+      dockerfile: orchestration/Dockerfile
+    image: citibike-airflow:local
     container_name: citibike_airflow_init
     depends_on:
       postgres:
+        condition: service_healthy
+      liquibase:
+        condition: service_completed_successfully
+      clickhouse:
         condition: service_healthy
     environment:
       AIRFLOW__CORE__EXECUTOR: ${AIRFLOW__CORE__EXECUTOR}
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: ${AIRFLOW__DATABASE__SQL_ALCHEMY_CONN}
       AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW__CORE__FERNET_KEY}
       AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW__WEBSERVER__SECRET_KEY}
+      PYTHONPATH: /opt/airflow/project
     entrypoint: /bin/bash
     command:
       - -c
@@ -60,13 +83,15 @@ services:
           --firstname Admin \
           --lastname User \
           --role Admin \
-          --email admin@example.com
+          --email admin@example.com || airflow users list
     volumes:
       - ./orchestration/dags:/opt/airflow/dags
+      - .:/opt/airflow/project:ro
+      - citibike_data:/opt/airflow/data
       - airflow_logs:/opt/airflow/logs
 
   airflow-webserver:
-    image: apache/airflow:2.10.2
+    image: citibike-airflow:local
     container_name: citibike_airflow_webserver
     restart: unless-stopped
     depends_on:
@@ -77,10 +102,13 @@ services:
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: ${AIRFLOW__DATABASE__SQL_ALCHEMY_CONN}
       AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW__CORE__FERNET_KEY}
       AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW__WEBSERVER__SECRET_KEY}
+      PYTHONPATH: /opt/airflow/project
     ports:
       - "8080:8080"
     volumes:
       - ./orchestration/dags:/opt/airflow/dags
+      - .:/opt/airflow/project:ro
+      - citibike_data:/opt/airflow/data
       - airflow_logs:/opt/airflow/logs
     command: webserver
     healthcheck:
@@ -90,7 +118,7 @@ services:
       retries: 5
 
   airflow-scheduler:
-    image: apache/airflow:2.10.2
+    image: citibike-airflow:local
     container_name: citibike_airflow_scheduler
     restart: unless-stopped
     depends_on:
@@ -101,8 +129,23 @@ services:
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: ${AIRFLOW__DATABASE__SQL_ALCHEMY_CONN}
       AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW__CORE__FERNET_KEY}
       AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW__WEBSERVER__SECRET_KEY}
+      PYTHONPATH: /opt/airflow/project
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_PORT: 8123
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CITIBIKE_BASE_URL: ${CITIBIKE_BASE_URL}
+      CITIBIKE_DATA_DIR: /opt/airflow/data
     volumes:
       - ./orchestration/dags:/opt/airflow/dags
+      - .:/opt/airflow/project:ro
+      - citibike_data:/opt/airflow/data
       - airflow_logs:/opt/airflow/logs
     command: scheduler
 
@@ -110,3 +153,4 @@ volumes:
   postgres_data:
   clickhouse_data:
   airflow_logs:
+  citibike_data:

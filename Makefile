@@ -1,4 +1,4 @@
-.PHONY: help up down restart ps logs clean test
+.PHONY: help up down restart ps logs clean test dbt-build
 
 .DEFAULT_GOAL := help
 
@@ -24,5 +24,8 @@ logs: ## Bütün servislərin loglarını canlı göstərir
 clean: ## Tam təmizləyir (volume-lar da silinir — data itir, diqqətli ol)
 	docker compose down -v
 
-test: ## Python testlərini işlədir (Phase 1-dən sonra real testlərlə işləyəcək)
+test: ## Python unit testlərini işlədir
 	pytest tests/
+
+dbt-build: ## ClickHouse modellərini qurur və bütün data quality testlərini işlədir
+	DBT_PROFILES_DIR=transformation dbt build --project-dir transformation

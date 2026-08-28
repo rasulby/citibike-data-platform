@@ -12,6 +12,7 @@ venv/
 transformation/target/
 transformation/dbt_packages/
 transformation/logs/
+transformation/.user.yml
 
 # Airflow
 orchestration/logs/

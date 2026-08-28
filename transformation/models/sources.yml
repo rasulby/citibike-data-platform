@@ -1,0 +1,6 @@
+version: 2
+sources:
+  - name: raw
+    schema: "{{ env_var('CLICKHOUSE_DB', 'citibike_curated') }}"
+    tables:
+      - name: raw_trips

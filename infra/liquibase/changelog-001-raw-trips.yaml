@@ -2,7 +2,7 @@ databaseChangeLog:
   - changeSet:
       id: 001-create-raw-trips
       author: citibike-project
-      comment: "Phase 1-də real istifadə olunacaq. Phase 0-da yalnız struktur qeyd olunur."
+      comment: "Raw Citi Bike trips with source-level lineage."
       changes:
         - createTable:
             tableName: raw_trips
@@ -59,3 +59,11 @@ databaseChangeLog:
               - column:
                   name: _source_file
                   type: TEXT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: raw_trips
+            indexName: idx_raw_trips_source_file
+            columns:
+              - column:
+                  name: _source_file
