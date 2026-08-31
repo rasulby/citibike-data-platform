@@ -14,7 +14,7 @@ with changed_dates as (
            trip_duration_seconds, ingested_at from {{ ref('stg_trips') }}
     where start_station_id is not null and toDate(started_at) in (select demand_date from changed_dates)
     union all
-    select toDate(ended_at), end_station_id, 0, 1, trip_duration_seconds
+    select toDate(ended_at), end_station_id, 0, 1, trip_duration_seconds, ingested_at
     from {{ ref('stg_trips') }}
     where end_station_id is not null and toDate(ended_at) in (select demand_date from changed_dates)
 )

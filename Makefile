@@ -2,30 +2,30 @@
 
 .DEFAULT_GOAL := help
 
-help: ## Bütün mövcud əmrləri göstərir (default, sadəcə "make" yazsan da bura düşür)
+help: ## Show all available commands (default target)
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-12s\033[0m %s\n", $$1, $$2}'
 
-up: ## Bütün servisləri arxa fonda ayağa qaldırır
+up: ## Start all services in the background
 	docker compose up -d
 
-down: ## Bütün servisləri dayandırır (data qalır)
+down: ## Stop all services and preserve data
 	docker compose down
 
-restart: ## Dayandırıb yenidən ayağa qaldırır
+restart: ## Stop and start all services
 	docker compose down
 	docker compose up -d
 
-ps: ## Servislərin statusunu göstərir
+ps: ## Show service status
 	docker compose ps
 
-logs: ## Bütün servislərin loglarını canlı göstərir
+logs: ## Follow logs from all services
 	docker compose logs -f
 
-clean: ## Tam təmizləyir (volume-lar da silinir — data itir, diqqətli ol)
+clean: ## Delete containers and data volumes (destructive)
 	docker compose down -v
 
-test: ## Python unit testlərini işlədir
+test: ## Run Python unit tests
 	pytest tests/
 
-dbt-build: ## ClickHouse modellərini qurur və bütün data quality testlərini işlədir
+dbt-build: ## Build ClickHouse models and run all dbt tests
 	DBT_PROFILES_DIR=transformation dbt build --project-dir transformation

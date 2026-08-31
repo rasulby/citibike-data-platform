@@ -1,5 +1,5 @@
--- Bu skript Postgres konteyneri İLK DƏFƏ başlayanda avtomatik işə düşür.
--- Airflow-un öz metadata cədvəlləri üçün ayrı bir database yaradır,
--- ki, sənin raw_trips datası ilə Airflow-un sistem datası qarışmasın.
+-- This script runs automatically the first time the PostgreSQL container starts.
+-- Airflow metadata uses a separate database so system tables remain isolated from
+-- the Citi Bike raw data.
 
 CREATE DATABASE airflow_meta;

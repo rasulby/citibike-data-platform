@@ -39,9 +39,19 @@ def citibike_monthly_pipeline():
     @task
     def dbt_build(_row_count: int) -> None:
         project = "/opt/airflow/project/transformation"
+        dbt_runtime = "/tmp/citibike-dbt"
+        Path(dbt_runtime).mkdir(parents=True, exist_ok=True)
         subprocess.run(
             ["dbt", "build", "--project-dir", project],
-            env={**os.environ, "DBT_PROFILES_DIR": project}, check=True,
+            env={
+                **os.environ,
+                "DBT_PROFILES_DIR": project,
+                "DBT_TARGET_PATH": f"{dbt_runtime}/target",
+                "DBT_LOG_PATH": f"{dbt_runtime}/logs",
+                "DBT_SEND_ANONYMOUS_USAGE_STATS": "false",
+                "DO_NOT_TRACK": "1",
+            },
+            check=True,
         )
 
     dbt_build(load_clickhouse(load_postgres(download())))

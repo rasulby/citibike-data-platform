@@ -18,6 +18,9 @@ transformation/.user.yml
 orchestration/logs/
 orchestration/__pycache__/
 
+# Private local operations documentation
+docs/ADMIN_GUIDE.md
+
 # Data files (never commit raw/processed data)
 *.csv
 *.zip

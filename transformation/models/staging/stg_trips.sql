@@ -1,19 +1,24 @@
 {{ config(materialized='view') }}
 
 select
-    hex(MD5(concat(toString(starttime), '|', coalesce(bikeid, ''), '|', coalesce(start_station_id, '')))) as trip_key,
+    hex(MD5(concat(
+        toString(starttime),
+        '|', ifNull(toString(bikeid), ''),
+        '|', ifNull(toString(start_station_id), ''),
+        '|', _source_file
+    ))) as trip_key,
     tripduration as trip_duration_seconds,
     starttime as started_at,
     stoptime as ended_at,
-    toInt64OrNull(replaceRegexpOne(start_station_id, '\\.0$', '')) as start_station_id,
+    toInt64OrNull(replaceRegexpOne(ifNull(toString(start_station_id), ''), '\\.0$', '')) as start_station_id,
     start_station_name,
     start_station_latitude,
     start_station_longitude,
-    toInt64OrNull(replaceRegexpOne(end_station_id, '\\.0$', '')) as end_station_id,
+    toInt64OrNull(replaceRegexpOne(ifNull(toString(end_station_id), ''), '\\.0$', '')) as end_station_id,
     end_station_name,
     end_station_latitude,
     end_station_longitude,
-    bikeid as bike_id,
+    ifNull(toString(bikeid), '') as bike_id,
     usertype as user_type,
     birth_year,
     gender,

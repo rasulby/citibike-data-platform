@@ -1,148 +1,92 @@
-# NYC Citi Bike Data Platform
+# Jersey City Citi Bike Data Platform
 
-## Bu layihə nədir?
+An end-to-end batch platform for historical Jersey City Citi Bike trips. It
+downloads monthly 2020 archives, preserves raw records, builds analytical models,
+and measures daily bicycle flow by station to support rebalancing decisions.
 
-Bu layihə NYC-nin Citi Bike (velosiped-paylaşım) sisteminin tarixi trip (səyahət) datası üzərində qurulan uçdan-uca (end-to-end) data platformasıdır. Məqsəd: hansı stansiyalarda velosiped çatışmazlığı və ya artıqlığı yarandığını göstərən analitika hazırlamaqdır.
+See [Project Plan](docs/PROJECT_PLAN.md) for architecture and data-model details,
+and [Contributing](CONTRIBUTING.md) for the development workflow.
 
-Ətraflı plan üçün bax: [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md)
-Branch və pull-request qaydaları üçün bax: [`CONTRIBUTING.md`](CONTRIBUTING.md).
-
-## Arxitektura
+## Architecture
 
 ```mermaid
 flowchart LR
-    S3["Citi Bike CSV (S3)"] --> ING["Python ingestion"]
-    ING --> PG[(PostgreSQL — raw)]
-    PG --> LOAD["Python load"]
-    LOAD --> CH[(ClickHouse — curated)]
-    CH --> DBT["dbt (staging + marts)"]
-    AF["Airflow"] -.orkestrasiya edir.-> ING
-    AF -.orkestrasiya edir.-> LOAD
-    AF -.orkestrasiya edir.-> DBT
+    S3["Monthly JC Citi Bike ZIP/CSV"] --> ING["Python ingestion"]
+    ING --> PG[("PostgreSQL raw layer")]
+    PG --> LOAD["Python batch loader"]
+    LOAD --> CH[("ClickHouse raw copy")]
+    CH --> DBT["dbt staging and marts"]
+    DBT --> MART[("ClickHouse serving layer")]
+    AF["Apache Airflow"] -. orchestrates .-> ING
+    AF -. orchestrates .-> LOAD
+    AF -. orchestrates .-> DBT
 ```
 
-Tam diaqram və hər komponentin izahı üçün: [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md), bölmə 3.
+## Technology stack
 
-## Tech Stack
-
-| Komponent | Texnologiya |
+| Component | Technology |
 |---|---|
 | Ingestion | Python |
-| Raw storage | PostgreSQL |
+| Raw storage | PostgreSQL 16 |
 | Schema migration | Liquibase |
-| Transformation | dbt (ClickHouse adapteri) |
-| Serving layer | ClickHouse |
-| Orchestration | Apache Airflow |
-| Infrastruktur | Docker Compose |
+| Warehouse and serving | ClickHouse 24.8 |
+| Transformation and tests | dbt with `dbt-clickhouse` |
+| Orchestration | Apache Airflow 2.10 |
+| Infrastructure | Docker Compose |
 
-## Tələblər (Prerequisites)
+## Quick start
 
-- Docker və Docker Compose quraşdırılmış olmalıdır
-- Git
-
-## Quraşdırma (Setup)
-
-1. Repo-nu klonla:
-   ```bash
-   git clone <bu-repo-nun-url-i>
-   cd citibike-data-platform
-   ```
-
-2. `.env` faylını yarat:
-   ```bash
-   cp .env.example .env
-   ```
-   (Lokal işlətmək üçün `.env.example`-dəki default dəyərlər kifayətdir, heç nə dəyişmək məcburi deyil.)
-
-3. Bütün servisləri ayağa qaldır:
-   ```bash
-   docker compose up -d
-   ```
-
-4. Servislərin sağlam (healthy) olduğunu yoxla:
-   ```bash
-   docker compose ps
-   ```
-
-### Alternativ: Makefile
-
-Yuxarıdakı `docker compose ...` əmrləri əvəzinə, qısa `make` əmrlərini də işlədə bilərsən:
+Requirements: Docker with Docker Compose and Git.
 
 ```bash
-make          # bütün mövcud əmrlərin siyahısını göstərir
-make up       # docker compose up -d
-make down     # docker compose down
-make restart  # dayandırıb yenidən ayağa qaldırır
-make ps       # servislərin statusu
-make logs     # canlı loglar
-make clean    # tam təmizləmə (volume-lar da silinir)
-make test     # pytest ilə testləri işlədir
+# Create local configuration. Do not overwrite an existing .env file.
+cp .env.example .env
+
+# Build the Airflow image and start the platform.
+docker compose up --build -d
+
+# Check service state and health.
+docker compose ps
 ```
 
-## İstifadə
+Open Airflow at <http://localhost:8080>. Credentials are configured with
+`_AIRFLOW_WWW_USER_USERNAME` and `_AIRFLOW_WWW_USER_PASSWORD` in `.env`.
 
-- **Airflow UI:** http://localhost:8080 (istifadəçi adı/şifrə `.env` faylında)
-- **Postgres:** `localhost:5432` (DBeaver və ya `psql` ilə qoşulmaq olar)
-- **ClickHouse:** `localhost:8123` (HTTP interfeysi)
+Enable `citibike_monthly_pipeline` to process all twelve months of 2020. The DAG
+uses `catchup=True` and `max_active_runs=1`, so historical months run sequentially.
 
-## Dayandırmaq / yenidən başlatmaq
+Test January only:
 
-Dayandırmaq (data qalır):
 ```bash
-docker compose down
+docker compose exec airflow-scheduler \
+  airflow dags test citibike_monthly_pipeline 2020-01-01
 ```
 
-Yenidən başlatmaq:
-```bash
-docker compose up -d
-```
-
-Tam təmizləmək (data da silinir — diqqətli ol):
-```bash
-docker compose down -v
-```
-
-## Layihə strukturu
-
-```
-citibike-data-platform/
-├── ingestion/           # Python: CSV yükləmə və Postgres-ə yazma skriptləri
-├── transformation/      # dbt layihəsi (staging + curated modellər) — Phase 2-də tam qurulacaq
-├── orchestration/
-│   └── dags/             # Airflow DAG faylları
-├── infra/
-│   ├── docker/            # əlavə Docker konfiqurasiyaları (lazım olsa)
-│   └── liquibase/         # Postgres sxem migrasiya faylları (changelog)
-├── tests/                # Python testləri
-├── docs/
-│   └── PROJECT_PLAN.md    # tam layihə planı
-├── docker-compose.yml
-├── .env.example
-├── .gitignore
-└── README.md
-```
-
-## Hazırkı status
-
-**Phase 0–5 tamamlanıb.** Repo aylıq `JC-YYYYMM-citibike-tripdata.csv.zip` arxivlərini download/extract edir, schema validation, idempotent
-PostgreSQL ingestion, ClickHouse load, dbt modelləri və testləri, Liquibase migration
-və 2020-ci ilin 12 ayı üçün Airflow backfill DAG-ını ehtiva edir.
-
-İlk start Airflow image-ni build etdiyi üçün bir neçə dəqiqə çəkə bilər. Servislər healthy
-olduqdan sonra `http://localhost:8080` ünvanında `citibike_monthly_pipeline` DAG-ını
-unpause et. `catchup=True` hər 2020 ayı üçün bir run yaradacaq və `max_active_runs=1`
-onları ardıcıl emal edəcək.
-
-Pipeline task ardıcıllığı:
+## Pipeline
 
 ```text
-download → PostgreSQL raw_trips → ClickHouse raw_trips → dbt build (models + tests)
+download → load_postgres → load_clickhouse → dbt_build
 ```
 
-Pipeline hər Airflow run üçün uyğun aylıq faylı yükləyir. Məsələn, yanvar 2020 üçün:
+- `download` retrieves `JC-YYYYMM-citibike-tripdata.csv.zip` and extracts the CSV.
+- `load_postgres` validates the 2020 schema and atomically replaces source-file rows.
+- `load_clickhouse` copies that source month into ClickHouse in batches.
+- `dbt_build` creates analytical models and runs data-quality tests.
+
+Example source:
 `https://s3.amazonaws.com/tripdata/JC-202001-citibike-tripdata.csv.zip`.
 
-Analitik nəticə nümunəsi:
+## Data models
+
+| Model | Grain | Purpose |
+|---|---|---|
+| `raw_trips` | One trip | Source-aligned records with ingestion lineage |
+| `stg_trips` | One trip | Clean identifiers, timestamps, and generated `trip_key` |
+| `stg_stations` | One station | Deduplicated station attributes |
+| `dim_station` | One station | Station dimension |
+| `dim_date` | One date | Calendar dimension |
+| `fct_trips` | One trip | Incremental analytical fact table |
+| `agg_daily_station_demand` | Station and date | Departures, arrivals, and net bicycle flow |
 
 ```sql
 SELECT demand_date, station_id, trips_started, trips_ended, net_bike_flow
@@ -150,3 +94,57 @@ FROM citibike_curated.agg_daily_station_demand
 ORDER BY abs(net_bike_flow) DESC
 LIMIT 20;
 ```
+
+`net_bike_flow` is `trips_ended - trips_started`. Negative values indicate that a
+station lost bicycles; positive values indicate that it gained bicycles and used docks.
+
+## Common commands
+
+```bash
+make             # List Make targets.
+make up          # Start services.
+make down        # Stop services and preserve data.
+make restart     # Restart services.
+make ps          # Show service status.
+make logs        # Follow logs.
+make test        # Run Python unit tests locally.
+make dbt-build   # Build and test dbt models locally.
+make clean       # Delete containers and persistent volumes.
+```
+
+The `data-init`, `liquibase`, and `airflow-init` services are one-time
+initialization jobs and normally finish with exit code 0.
+
+## Stop or reset
+
+```bash
+# Stop containers and preserve data.
+docker compose down
+
+# Start them again.
+docker compose up -d
+
+# Destructive: remove all persistent project data.
+docker compose down -v
+```
+
+## Repository structure
+
+```text
+citibike-data-platform/
+├── ingestion/              Python download and database loaders
+├── transformation/         dbt project, models, and tests
+├── orchestration/dags/     Airflow DAG
+├── infra/liquibase/        Versioned PostgreSQL schema
+├── infra/postgres/init/    Airflow metadata database initialization
+├── tests/                  Python unit tests
+├── docs/PROJECT_PLAN.md    Architecture and implementation decisions
+├── docker-compose.yml
+├── requirements.txt
+└── README.md
+```
+
+## Status and limitations
+
+Phases 0–5 are implemented. The pipeline supports only the stable 2020 legacy
+schema. Files from 2021 onward use a different schema and are rejected.
