@@ -1,4 +1,4 @@
-"""Download and extract a monthly Citi Bike trip-data archive."""
+"""Download and extract a legacy-schema Citi Bike monthly archive."""
 
 from __future__ import annotations
 
@@ -15,10 +15,10 @@ DEFAULT_BASE_URL = "https://s3.amazonaws.com/tripdata"
 
 
 def archive_name(year: int, month: int) -> str:
-    if year != 2020:
-        raise ValueError("This pipeline currently supports the stable 2020 Citi Bike schema only")
     if not 1 <= month <= 12:
         raise ValueError("month must be between 1 and 12")
+    if (year, month) < (2020, 1) or (year, month) >= (2021, 2):
+        raise ValueError("The legacy pipeline supports 2020-01 through 2021-01 only")
     return f"JC-{year}{month:02d}-citibike-tripdata.csv.zip"
 
 

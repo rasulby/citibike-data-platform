@@ -6,15 +6,24 @@ from unittest.mock import Mock, patch
 import pytest
 
 from ingestion.download_csv import archive_name, download_month
+from ingestion.download_csv_v2 import archive_name as archive_name_v2
 from ingestion.load_to_postgres import CSV_COLUMNS, validate_header
 
 
 def test_archive_name_and_validation():
     assert archive_name(2020, 1) == "JC-202001-citibike-tripdata.csv.zip"
+    assert archive_name(2021, 1) == "JC-202101-citibike-tripdata.csv.zip"
     with pytest.raises(ValueError):
-        archive_name(2021, 1)
+        archive_name(2021, 2)
     with pytest.raises(ValueError):
         archive_name(2020, 13)
+
+
+def test_schema_boundary_is_explicit_and_non_overlapping():
+    with pytest.raises(ValueError):
+        archive_name_v2(2021, 1)
+    assert archive_name_v2(2021, 2) == "JC-202102-citibike-tripdata.csv.zip"
+    assert archive_name_v2(2026, 9) == "JC-202609-citibike-tripdata.csv.zip"
 
 
 def test_download_extracts_csv_and_reuses_it(tmp_path):

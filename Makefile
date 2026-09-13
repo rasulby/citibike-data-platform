@@ -27,5 +27,5 @@ clean: ## Delete containers and data volumes (destructive)
 test: ## Run Python unit tests
 	pytest tests/
 
-dbt-build: ## Build ClickHouse models and run all dbt tests
-	DBT_PROFILES_DIR=transformation dbt build --project-dir transformation
+dbt-build: ## Build ClickHouse models and run dbt tests in Airflow
+	docker compose exec airflow-scheduler bash -lc 'DBT_PROFILES_DIR=/opt/airflow/project/transformation DBT_TARGET_PATH=/tmp/citibike-dbt/target DBT_LOG_PATH=/tmp/citibike-dbt/logs /opt/dbt/bin/dbt build --project-dir /opt/airflow/project/transformation'

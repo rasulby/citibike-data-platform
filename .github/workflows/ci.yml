@@ -15,5 +15,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: pytest -q
-      - run: DBT_PROFILES_DIR=transformation dbt parse --project-dir transformation --no-partial-parse
+      - run: python -m venv /tmp/dbt-venv
+      - run: /tmp/dbt-venv/bin/pip install -r transformation/requirements.txt
+      - run: DBT_PROFILES_DIR=transformation /tmp/dbt-venv/bin/dbt parse --project-dir transformation --no-partial-parse
       - run: cp .env.example .env && docker compose config --quiet

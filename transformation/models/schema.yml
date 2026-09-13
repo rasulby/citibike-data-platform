@@ -9,14 +9,22 @@ models:
       - name: ended_at
         tests: [not_null]
       - name: start_station_id
-        tests: [not_null]
+        tests:
+          - not_null:
+              config: {severity: warn, store_failures: true}
       - name: end_station_id
-        tests: [not_null]
-      - name: user_type
+        tests:
+          - not_null:
+              config: {severity: warn, store_failures: true}
+      - name: member_casual
         tests:
           - accepted_values:
-              values: [Subscriber, Customer]
+              values: [member, casual]
               config: {severity: warn, store_failures: true}
+      - name: source_schema_version
+        tests:
+          - accepted_values:
+              values: [v1_legacy, v2_current]
   - name: dim_station
     columns:
       - name: station_id

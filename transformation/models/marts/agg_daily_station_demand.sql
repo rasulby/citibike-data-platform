@@ -1,4 +1,4 @@
-{{ config(materialized='incremental', incremental_strategy='delete+insert', unique_key=['demand_date', 'station_id']) }}
+{{ config(materialized='incremental', incremental_strategy='delete+insert', unique_key=['demand_date', 'station_id'], on_schema_change='sync_all_columns') }}
 
 with changed_dates as (
     select distinct demand_date from (

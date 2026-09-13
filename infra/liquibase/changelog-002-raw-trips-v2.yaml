@@ -1,0 +1,48 @@
+databaseChangeLog:
+  - changeSet:
+      id: 002-create-raw-trips-v2
+      author: citibike-project
+      comment: "Source-aligned raw storage for the Citi Bike schema used from 2021-02 onward."
+      changes:
+        - createTable:
+            tableName: raw_trips_v2
+            columns:
+              - column:
+                  name: ride_id
+                  type: TEXT
+                  constraints: {nullable: false}
+              - column: {name: rideable_type, type: TEXT}
+              - column:
+                  name: started_at
+                  type: TIMESTAMP
+                  constraints: {nullable: false}
+              - column:
+                  name: ended_at
+                  type: TIMESTAMP
+                  constraints: {nullable: false}
+              - column: {name: start_station_name, type: TEXT}
+              - column: {name: start_station_id, type: TEXT}
+              - column: {name: end_station_name, type: TEXT}
+              - column: {name: end_station_id, type: TEXT}
+              - column: {name: start_lat, type: DOUBLE PRECISION}
+              - column: {name: start_lng, type: DOUBLE PRECISION}
+              - column: {name: end_lat, type: DOUBLE PRECISION}
+              - column: {name: end_lng, type: DOUBLE PRECISION}
+              - column: {name: member_casual, type: TEXT}
+              - column:
+                  name: _ingested_at
+                  type: TIMESTAMP
+                  defaultValueComputed: now()
+              - column:
+                  name: _source_file
+                  type: TEXT
+                  constraints: {nullable: false}
+        - createIndex:
+            tableName: raw_trips_v2
+            indexName: idx_raw_trips_v2_source_file
+            columns:
+              - column: {name: _source_file}
+        - addUniqueConstraint:
+            tableName: raw_trips_v2
+            columnNames: ride_id, _source_file
+            constraintName: uq_raw_trips_v2_ride_source

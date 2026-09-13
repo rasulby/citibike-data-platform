@@ -1,6 +1,5 @@
-requests==2.32.3
+apache-airflow==3.3.1
+requests==2.34.2
 psycopg2-binary==2.9.11
 clickhouse-connect==0.8.15
-dbt-core==1.9.4
-dbt-clickhouse==1.9.2
 pytest==8.3.5

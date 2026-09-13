@@ -1,28 +1,35 @@
-"""Monthly, retry-safe Citi Bike pipeline for the supported 2020 dataset."""
+"""Monthly legacy-schema pipeline for 2020-01 through 2021-01."""
 
 from __future__ import annotations
 
 import os
 import subprocess
-from datetime import datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 
-from airflow.decorators import dag, task
+import pendulum
+from airflow.sdk import dag, get_current_context, task
 
 
 @dag(
     dag_id="citibike_monthly_pipeline",
-    description="NYC Citi Bike monthly ingestion, warehouse loading, transformation, and tests",
-    start_date=datetime(2020, 1, 1), end_date=datetime(2021, 1, 1), schedule="@monthly",
+    description="Legacy Citi Bike ingestion for months before the 2021-02 schema boundary",
+    start_date=pendulum.datetime(2020, 1, 1, tz="UTC"),
+    end_date=pendulum.datetime(2021, 1, 1, tz="UTC"),
+    schedule="@monthly",
     catchup=True, max_active_runs=1,
     default_args={"retries": 3, "retry_delay": timedelta(minutes=5)},
-    tags=["citibike", "production-pipeline"],
+    tags=["citibike", "legacy", "source-v1"],
 )
 def citibike_monthly_pipeline():
     @task
-    def download(data_interval_start=None) -> str:
+    def download() -> str:
         from ingestion.download_csv import download_month
-        return download_month(data_interval_start.year, data_interval_start.month)
+
+        logical_date = get_current_context()["logical_date"]
+        if logical_date is None:
+            raise ValueError("This monthly pipeline requires a logical date")
+        return download_month(logical_date.year, logical_date.month)
 
     @task
     def load_postgres(csv_path: str) -> str:
@@ -42,7 +49,7 @@ def citibike_monthly_pipeline():
         dbt_runtime = "/tmp/citibike-dbt"
         Path(dbt_runtime).mkdir(parents=True, exist_ok=True)
         subprocess.run(
-            ["dbt", "build", "--project-dir", project],
+            ["/opt/dbt/bin/dbt", "build", "--project-dir", project],
             env={
                 **os.environ,
                 "DBT_PROFILES_DIR": project,

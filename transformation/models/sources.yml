@@ -4,3 +4,4 @@ sources:
     schema: "{{ env_var('CLICKHOUSE_DB', 'citibike_curated') }}"
     tables:
       - name: raw_trips
+      - name: raw_trips_v2

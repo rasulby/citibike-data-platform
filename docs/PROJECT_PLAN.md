@@ -17,15 +17,15 @@ Bike trips by station and day to identify large inbound and outbound flows.
 | Source | Public Citi Bike trip-history S3 bucket |
 | Base URL | `https://s3.amazonaws.com/tripdata` |
 | File rule | `JC-YYYYMM-citibike-tripdata.csv.zip` |
-| Supported interval | January through December 2020 |
+| Supported interval | 2020-01 onward |
 | Format | One or more CSV files inside a monthly ZIP archive |
 | Authentication | None |
 
 Example: `https://s3.amazonaws.com/tripdata/JC-202001-citibike-tripdata.csv.zip`.
 
-The supported legacy schema contains duration, start/end timestamps, station
-attributes, bicycle ID, user type, birth year, and gender. The downloader rejects
-other years because the source schema changed in 2021.
+The legacy schema applies through 2021-01. The v2 schema applies from 2021-02 and
+contains ride ID/type, start/end timestamps, station attributes and coordinates,
+and member/casual status. Separate raw ingestion paths preserve both source contracts.
 
 Known quality risks:
 
@@ -39,10 +39,10 @@ Known quality risks:
 ```mermaid
 flowchart LR
     S3["JC monthly ZIP/CSV"] --> DL["Python download and extraction"]
-    DL --> PG[("PostgreSQL raw_trips")]
+    DL --> PG[("PostgreSQL versioned raw tables")]
     PG --> BRIDGE["Python batch copy"]
-    BRIDGE --> CHRAW[("ClickHouse raw_trips")]
-    CHRAW --> STG["dbt staging views"]
+    BRIDGE --> CHRAW[("ClickHouse versioned raw tables")]
+    CHRAW --> STG["dbt version adapters and canonical view"]
     STG --> DQ["dbt data-quality tests"]
     DQ --> MART["Dimensions, fact, and demand mart"]
     AF["Airflow monthly backfill"] -. orchestrates .-> DL
@@ -58,7 +58,8 @@ Component responsibilities:
 - The Python bridge copies one source file from PostgreSQL to ClickHouse in batches.
 - dbt normalizes types, creates analytical models, and enforces quality rules.
 - ClickHouse stores the raw copy and serves analytical tables.
-- Airflow schedules, retries, and sequences the monthly pipeline.
+- Airflow's API server serves the UI and Execution API, the scheduler schedules and
+  executes local tasks, and the standalone DAG processor parses workflow files.
 - Docker Compose provides a reproducible local environment.
 
 ## 4. Technology decisions
@@ -70,15 +71,18 @@ Component responsibilities:
 | Schema versioning | Liquibase | Repeatable, tracked migrations |
 | Analytical database | ClickHouse | Efficient aggregation workloads |
 | Transformation | dbt-clickhouse | SQL lineage, incremental models, and tests |
-| Orchestration | Apache Airflow | Scheduling, catchup, retries, logs, and UI |
+| Orchestration | Apache Airflow 3.3.1 | Task SDK, scheduling, catchup, retries, logs, and API/UI |
 | Infrastructure | Docker Compose | Single-machine reproducibility and persistence |
 | Configuration | `.env` | Central settings without committed secrets |
 
 ## 5. Data model
 
-### PostgreSQL `raw_trips`
+### PostgreSQL raw tables
 
 Grain: one source trip per row.
+
+`raw_trips` preserves the legacy contract through 2021-01. `raw_trips_v2`
+preserves the new contract from 2021-02. Neither table overwrites the other.
 
 | Columns | Meaning |
 |---|---|
@@ -96,7 +100,9 @@ Grain: one source trip per row.
 
 | Model | Materialization | Grain and purpose |
 |---|---|---|
-| `stg_trips` | view | One normalized trip with hashed `trip_key` |
+| `stg_trips_legacy` | view | Map legacy records into the v2-shaped canonical contract |
+| `stg_trips_v2` | view | Normalize current source records |
+| `stg_trips` | view | Union both versions for downstream consumers |
 | `stg_stations` | view | One station using latest known attributes |
 | `dim_station` | table | One station |
 | `dim_date` | table | One calendar date |
@@ -108,11 +114,11 @@ bicycle flow, and the latest contributing ingestion timestamp.
 
 ## 6. Pipeline behavior
 
-The Airflow DAG is bounded to 2020, scheduled monthly, configured with catchup, and
-allows one active run at a time:
+The legacy DAG is bounded through 2021-01; the separate current-schema DAG starts
+at 2021-02 with no fixed end date. Both use catchup and allow one active run at a time:
 
 ```text
-download → load_postgres → load_clickhouse → dbt_build
+versioned download → versioned raw load → versioned ClickHouse raw → canonical dbt build
 ```
 
 Idempotency rules:
@@ -136,7 +142,7 @@ Failure behavior:
 
 Critical checks:
 
-- Required timestamps and station IDs are not null.
+- Required timestamps and trip keys are not null.
 - `trip_key` is not null and unique.
 - Station and date keys are unique.
 - Fact and staging row counts match.
@@ -145,7 +151,8 @@ Warning-level checks:
 
 - Trip duration is positive.
 - Duration approximately matches the timestamp difference.
-- User type belongs to the expected legacy values.
+- Canonical membership belongs to `member` or `casual`.
+- Missing station IDs are retained and monitored because the current source contains them.
 - Station coordinates fall within the configured regional bounds.
 
 ## 8. Delivery phases
@@ -163,10 +170,9 @@ All planned phases are implemented.
 
 ## 9. Risks and limitations
 
-- Only the legacy 2020 schema is supported.
 - The public source bucket is an external dependency.
 - Cross-database replacement is retry-safe but not one atomic transaction.
-- Catchup intentionally creates twelve historical runs.
+- Catchup intentionally creates one run per available historical month.
 - Local disk and memory must accommodate downloads and both database copies.
 - Warning-failure tables require monitoring during repeated processing.
 
@@ -178,8 +184,8 @@ docker compose up --build -d
 docker compose ps
 ```
 
-Open <http://localhost:8080>, sign in using `.env`, and enable
-`citibike_monthly_pipeline`.
+Open <http://localhost:8080>, sign in using `.env`, and enable the legacy and/or v2
+DAG for the date range you intend to process.
 
 ```bash
 # Stop and preserve data.

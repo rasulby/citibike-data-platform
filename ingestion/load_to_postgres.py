@@ -1,4 +1,4 @@
-"""Validate a 2020 Citi Bike CSV and atomically load it into PostgreSQL."""
+"""Validate a legacy Citi Bike CSV and atomically load it into PostgreSQL."""
 
 from __future__ import annotations
 
